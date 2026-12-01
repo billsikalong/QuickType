@@ -1,0 +1,44 @@
+# QuickType 港澳速成
+
+為 iPhone 製作的港澳速成鍵盤。提供離線速成選字、常用字排序、港澳用詞聯想，以及選用的粵語雲端聽寫。
+
+## 安裝到 iPhone
+
+需要 Xcode、Python 3，以及搭載 iOS 16 或以上的 iPhone。
+
+1. 下載或複製此倉庫，在專案根目錄執行以下指令，取得 OpenVanilla 1.8.2 的碼表。
+
+   ```sh
+   mkdir -p Data
+   curl -fL https://raw.githubusercontent.com/openvanilla/openvanilla/1.8.2/Source/Mac/MacDataTables/simplex.cin -o Data/simplex.cin
+   curl -fL https://raw.githubusercontent.com/openvanilla/openvanilla/1.8.2/DataTables/associated-phrases.cin -o Data/associated-phrases.cin
+   ```
+
+2. 在 Xcode 開啟 `QuickType.xcodeproj`。在 **Signing & Capabilities** 為 `QuickType` 和 `QuickKeyboard` 選擇同一個 Team。若 Bundle Identifier 已被佔用，請為兩個 target 改用自己的識別碼，並讓鍵盤的識別碼以主 App 的識別碼加句點開頭。若要改用自己的鑰匙圈共享群組，請同步更新 `QuickType.entitlements`、`App/Info.plist` 和 `Keyboard/Info.plist`。首次建置會解析 KeyboardKit 8.9.6。
+3. 選擇 `QuickType` scheme，建置並安裝到 iPhone。
+4. 在 iPhone 前往 **設定 → 一般 → 鍵盤 → 鍵盤 → 新增鍵盤**，加入 QuickType。輸入時長按地球鍵切換。離線速成可在關閉「允許完全取用」時使用。
+
+## 粵語聽寫與私隱
+
+1. 在主 App 的「阿里雲 Model Studio · 北京」填入自己的 Workspace ID 和 API Key，再點「儲存至鑰匙圈」。首次啟動時兩欄均留空，設定儲存在裝置的鑰匙圈。
+2. 在主 App 用內置粵語錄音測試辨識、匯入 16 kHz 單聲道 WAV，或授權主 App 使用咪高峰。
+3. 若要測試鍵盤內的聽寫，請在 iOS 鍵盤設定中開啟「允許完全取用」。iOS 對自訂鍵盤的收音有限制，鍵盤內的錄音屬實驗功能，請在目標裝置驗證。[Apple 自訂鍵盤文件](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/CustomKeyboard.html)
+
+速成查碼和候選排序在裝置上執行。啟動聽寫或錄音測試時，QuickType 會把所選音訊傳送至阿里雲 Model Studio 北京端點，使用 Qwen 串流語音辨識。[阿里雲串流辨識文件](https://www.alibabacloud.com/help/en/model-studio/qwen-audio-asr-streaming-server-events)
+
+## 執行核心測試
+
+先取得上面的兩份碼表，再從專案根目錄執行。
+
+```sh
+test_dir="$(mktemp -d)"
+python3 Tools/index.py "$test_dir/Simplex.plist"
+swiftc Core/Simplex.swift Tests/main.swift -o "$test_dir/quicktype-tests"
+"$test_dir/quicktype-tests" "$test_dir/Simplex.plist"
+```
+
+這組測試涵蓋查碼、刪字、候選排序的持久化，以及「氹仔」和「港鐵站」等聯想。真機驗收可在飛行模式下試打，再於連網狀態分別測試主 App 和鍵盤的聽寫、停止及取消。
+
+## 碼表來源
+
+速成及聯想碼表由 OpenVanilla 1.8.2 提供。速成碼表原標頭記載由 yylin 和 b6s 根據 opendesktop.org.tw 的資料整理。請從上游取得這兩份檔案；OpenVanilla 的授權文件指示各碼表的條款須按個別檔案查閱。QuickType 在建置時產生唯讀索引，並優先顯示 `Data/Phrases.txt` 的港澳用詞。[OpenVanilla 1.8.2](https://github.com/openvanilla/openvanilla/releases/tag/1.8.2) · [上游授權文件](https://github.com/openvanilla/openvanilla/blob/1.8.2/LICENSE.txt)

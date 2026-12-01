@@ -1,0 +1,18 @@
+.DS_Store
+DerivedData/
+build/
+.build/
+xcuserdata/
+*.xcuserstate
+
+# Per-developer configuration and signing material
+.env
+.env.*
+*.local.xcconfig
+*.p8
+*.p12
+*.mobileprovision
+
+# Obtain these tables separately from OpenVanilla 1.8.2
+/Data/simplex.cin
+/Data/associated-phrases.cin

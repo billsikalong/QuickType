@@ -1,0 +1,48 @@
+name: QuickType
+options:
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  KeyboardKit:
+    url: https://github.com/KeyboardKit/KeyboardKit.git
+    exactVersion: 8.9.6
+settings:
+  base:
+    SWIFT_VERSION: 5.0
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Automatic
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 1.0
+targets:
+  QuickType:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: hk.quicktype.personal
+      INFOPLIST_FILE: App/Info.plist
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_NSMicrophoneUsageDescription: 點擊咪高峰後錄製語音並傳送至阿里雲辨識。
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      CODE_SIGN_ENTITLEMENTS: QuickType.entitlements
+    dependencies:
+      - target: QuickKeyboard
+      - package: KeyboardKit
+  QuickKeyboard:
+    type: app-extension
+    platform: iOS
+    sources: [Keyboard, Shared, Core, Data/Phrases.txt]
+    dependencies:
+      - package: KeyboardKit
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: hk.quicktype.personal.keyboard
+      INFOPLIST_FILE: Keyboard/Info.plist
+      CODE_SIGN_ENTITLEMENTS: QuickType.entitlements
+      ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postBuildScripts:
+      - name: Compile OpenVanilla table
+        script: |
+          /usr/bin/python3 "$SRCROOT/Tools/index.py" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Simplex.plist"
+        inputFiles: ["$(SRCROOT)/Tools/index.py", "$(SRCROOT)/Data/simplex.cin", "$(SRCROOT)/Data/associated-phrases.cin", "$(SRCROOT)/Data/Phrases.txt"]
+        outputFiles: ["$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Simplex.plist", "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Associations.plist"]
