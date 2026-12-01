@@ -1,6 +1,6 @@
 # QuickType 港澳速成
 
-為 iPhone 製作的港澳速成鍵盤。提供離線速成選字、常用字排序、港澳用詞聯想，以及選用的粵語雲端聽寫。
+為 iPhone 製作的港澳速成鍵盤。提供離線速成選字、常用字排序、港澳用詞聯想、繁簡輸出、英文鍵盤及選用的粵語雲端聽寫。
 
 ## 使用畫面
 
@@ -24,6 +24,8 @@
 3. 選擇 `QuickType` scheme，建置並安裝到 iPhone。
 4. 在 iPhone 前往 **設定 → 一般 → 鍵盤 → 鍵盤 → 新增鍵盤**，加入 QuickType。輸入時長按地球鍵切換。離線速成可在關閉「允許完全取用」時使用。
 
+在 QuickType 內，點右上角的 `繁`、`簡`、`EN` 或咪高峰切換輸入方式。有候選字時，點雙箭嘴圖示打開選單。簡體模式沿用速成碼表，候選字顯示及上字會自動轉為簡體。
+
 ## 接入千問 ASR
 
 QuickType 使用阿里雲百煉華北 2（北京）的 `qwen-audio-3.1-asr-flash-streaming` 模型辨識粵語。每位使用者可在百煉自行建立 API Key。[模型文件](https://help.aliyun.com/zh/model-studio/qwen-audio-3-1-asr-flash-streaming)
@@ -38,11 +40,11 @@ QuickType 使用阿里雲百煉華北 2（北京）的 `qwen-audio-3.1-asr-flash
 
 1. 在 iPhone 開啟 QuickType，找到「阿里雲 Model Studio · 北京」，填入自己的 **Workspace ID** 和 **API Key**，再點「儲存至鑰匙圈」。兩欄預設留空。請把金鑰保存在自己的裝置，勿貼到 GitHub 或截圖中。
 2. 在「粵語辨識測試」點內置錄音按鈕 **測試「唔該，我想去氹仔碼頭」**，確認試打欄出現辨識文字。也可以匯入 16 kHz 單聲道 WAV，或授權主 App 使用咪高峰。
-3. 主 App 測試成功後，到 iOS 的 QuickType 鍵盤設定開啟「允許完全取用」，再到備忘錄切換至 QuickType，點語音按鈕開始。說完後點「說完了 · 上字」。鍵盤內的收音受 iOS 限制，屬實驗功能。[Apple 自訂鍵盤文件](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/CustomKeyboard.html)
+3. 主 App 測試成功後，到 iOS 的 QuickType 鍵盤設定開啟「允許完全取用」，再到備忘錄切換至 QuickType。點咪高峰開啟語音介面，按住「按住說話」錄音，放手後上字。鍵盤內的收音受 iOS 限制，屬實驗功能。[Apple 自訂鍵盤文件](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/CustomKeyboard.html)
 
 如果連線或驗證失敗，先確認 Workspace ID 與 API Key 同屬北京的同一個業務空間，並確認金鑰或子空間已獲該模型的呼叫權限。[北京接入資訊](https://help.aliyun.com/zh/model-studio/beijing-access-information)
 
-速成查碼和候選排序在裝置上執行。啟動聽寫或錄音測試時，QuickType 會把所選音訊傳送到百煉北京端點進行串流辨識。[阿里雲串流辨識文件](https://www.alibabacloud.com/help/en/model-studio/qwen-audio-asr-streaming-server-events)
+速成查碼和候選排序在裝置上執行。開啟語音介面時，QuickType 會先連接百煉北京端點。按住說話才會啟動咪高峰並串流音訊。主 App 的錄音測試會傳送所選音訊。[阿里雲串流辨識文件](https://www.alibabacloud.com/help/en/model-studio/qwen-audio-asr-streaming-server-events)
 
 ## 執行核心測試
 

@@ -34,4 +34,7 @@ engine.choose("我")
 precondition(engine.candidates.starts(with: ["們", "的", "國", "覺"]))
 engine.choose("覺")
 precondition(engine.candidates.first == "得" && Set(engine.candidates).count == engine.candidates.count)
-print("Passed exact lookup, buffer, persistence, backspace and associations across", table.count, "codes")
+for (traditional, simplified) in [("學", "学"), ("港鐵站", "港铁站"), ("著作", "著作"), ("QuickType 123", "QuickType 123")] {
+    precondition(Simplex.simplified(traditional) == simplified)
+}
+print("Passed exact lookup, buffer, persistence, backspace, associations and simplified output across", table.count, "codes")

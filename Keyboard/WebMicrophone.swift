@@ -6,7 +6,8 @@ extension AudioSource {
     @MainActor
     static func webMicrophone(_ mic: WebMicrophone, in container: UIView) -> Frames {
         var continuation: AsyncThrowingStream<Data, Error>.Continuation!
-        let stream = AsyncThrowingStream<Data, Error>(bufferingPolicy: .bufferingOldest(32)) {
+        // Keep the first words while the recognition task starts on the server.
+        let stream = AsyncThrowingStream<Data, Error>(bufferingPolicy: .bufferingOldest(256)) {
             continuation = $0
         }
         let sink = continuation!
@@ -61,11 +62,8 @@ final class WebMicrophone: NSObject {
     private var pendingStart = false
     private var isReady = false
 
-    func start(in container: UIView) {
-        stop()
-        pendingStart = true
-        isReady = false
-
+    func prepare(in container: UIView) {
+        guard webView == nil else { return }
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
@@ -79,6 +77,12 @@ final class WebMicrophone: NSObject {
         self.webView = wv
 
         wv.loadHTMLString(Self.html, baseURL: URL(string: "https://keyboard-dictation.invalid/")!)
+    }
+
+    func start(in container: UIView) {
+        prepare(in: container)
+        pendingStart = true
+        beginCaptureIfReady()
     }
 
     func stop() {
@@ -122,7 +126,8 @@ extension WebMicrophone: WKUIDelegate, WKScriptMessageHandler {
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let body = message.body as? [String: Any],
+        guard let webView, message.webView === webView,
+              let body = message.body as? [String: Any],
               let type = body["type"] as? String else { return }
 
         switch type {
@@ -168,6 +173,7 @@ private extension WebMicrophone {
       let sink = null;
       let lastBeat = 0;
       let watchdog = null;
+      let captureGeneration = 0;
 
       function post(payload) {
         window.webkit.messageHandlers.mic.postMessage(payload);
@@ -214,6 +220,7 @@ private extension WebMicrophone {
       window.__micHeartbeat = function() { lastBeat = Date.now(); };
 
       window.__stopMic = function() {
+        captureGeneration++;
         if (watchdog) { clearInterval(watchdog); watchdog = null; }
         if (processor) { processor.disconnect(); processor.onaudioprocess = null; processor = null; }
         if (source) { source.disconnect(); source = null; }
@@ -223,16 +230,23 @@ private extension WebMicrophone {
       };
 
       window.__startMic = async function() {
+        const generation = ++captureGeneration;
         try {
           if (navigator.audioSession) {
             navigator.audioSession.type = 'play-and-record';
           }
-          stream = await navigator.mediaDevices.getUserMedia({
+          const captured = await navigator.mediaDevices.getUserMedia({
             audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
           });
+          if (generation !== captureGeneration) {
+            captured.getTracks().forEach(t => t.stop());
+            return;
+          }
+          stream = captured;
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           ctx = new AudioCtx();
           if (ctx.state === 'suspended') { await ctx.resume(); }
+          if (generation !== captureGeneration) { return; }
 
           source = ctx.createMediaStreamSource(stream);
           processor = ctx.createScriptProcessor(4096, 1, 1);
@@ -260,6 +274,7 @@ private extension WebMicrophone {
             if (ctx && ctx.state === 'interrupted') { window.__stopMic(); }
           };
         } catch (err) {
+          if (generation !== captureGeneration) { return; }
           window.__stopMic();
           post({ type: 'error', message: (err && err.message) ? err.message : String(err) });
         }

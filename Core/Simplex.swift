@@ -37,6 +37,12 @@ final class FrequencyStore {
 }
 
 struct Simplex {
+    private static let traditionalToSimplified = StringTransform(rawValue: "Traditional-Simplified")
+
+    static func simplified(_ word: String) -> String {
+        word.applyingTransform(traditionalToSimplified, reverse: false) ?? word
+    }
+
     let table: [String: [String]]
     let associations: [String: [String]]
     let memory: FrequencyStore

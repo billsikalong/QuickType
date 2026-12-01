@@ -15,6 +15,8 @@ struct VoiceError: LocalizedError {
     @Published private(set) var caption = ""
     @Published var status = ""
     @Published private(set) var level: CGFloat = 0
+    private var preparedSocket: URLSessionWebSocketTask?
+    private var preparationExpiry: Task<Void, Never>?
     private var socket: URLSessionWebSocketTask?
     private var reader: Task<Void, Never>?
     private var sender: Task<Void, Never>?
@@ -31,20 +33,55 @@ struct VoiceError: LocalizedError {
     private var taskID = ""
 
 
-    func start(source: @escaping () throws -> (AsyncThrowingStream<Data, Error>, () -> Void),
-               commit: @escaping (String) -> Void) {
-        guard phase == .idle else { return }
+    private func makeSocket() -> URLSessionWebSocketTask? {
         let account = Account.read()
-        guard let url = account.endpoint else { status = "請先在 QuickType 儲存北京工作空間及 API Key"; return }
+        guard let url = account.endpoint else {
+            status = "請先在 QuickType 儲存北京工作空間及 API Key"
+            return nil
+        }
         var request = URLRequest(url: url)
         request.setValue("Bearer " + account.key, forHTTPHeaderField: "Authorization")
-        let ws = URLSession.shared.webSocketTask(with: request)
+        return URLSession.shared.webSocketTask(with: request)
+    }
+
+    func prepareConnection() {
+        guard phase == .idle, preparedSocket == nil, let ws = makeSocket() else { return }
+        preparedSocket = ws
+        ws.resume()
+        preparationExpiry = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: 20_000_000_000) } catch { return }
+            self?.discardPreparedConnection()
+        }
+    }
+
+    private func discardPreparedConnection() {
+        preparationExpiry?.cancel()
+        preparationExpiry = nil
+        preparedSocket?.cancel(with: .goingAway, reason: nil)
+        preparedSocket = nil
+    }
+
+    func start(captureImmediately: Bool = false,
+               source: @escaping () throws -> (AsyncThrowingStream<Data, Error>, () -> Void),
+               commit: @escaping (String) -> Void) {
+        guard phase == .idle else { return }
+        let prepared = preparedSocket?.state == .running ? preparedSocket : nil
+        if prepared != nil { preparedSocket = nil }
+        discardPreparedConnection()
+        guard let ws = prepared ?? makeSocket() else { return }
         socket = ws
         taskID = UUID().uuidString
         finals = []; firstCaption = nil; stoppedAt = nil
         lastFrame = nil; heardSignal = false
         segments = [:]; caption = ""; status = "連線中"; phase = .connecting
-        ws.resume()
+        if prepared == nil { ws.resume() }
+        let earlyFrames: AsyncThrowingStream<Data, Error>?
+        do {
+            earlyFrames = captureImmediately ? try beginCapture(source) : nil
+        } catch {
+            fail(error, on: ws)
+            return
+        }
         timeout(ws)
         reader = Task {
             do {
@@ -65,44 +102,16 @@ struct VoiceError: LocalizedError {
                     let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                     guard let header = json?["header"] as? [String: Any], header["task_id"] as? String == taskID else { continue }
                     switch header["event"] as? String {
-                    case "task-started" where phase == .connecting:
+                    case "task-started" where sender == nil && (phase == .connecting || phase == .finishing):
                         deadline?.cancel()
-                        let (frames, stop) = try source()
-                        stopSource = stop
-                        listeningSince = Date()
-                        phase = .listening; status = "已連線，等候音訊"
-                        monitorInput(ws)
-                        sender = Task {
-                            do {
-                                for try await frame in frames {
-                                    guard socket === ws else { return }
-                                    guard !frame.isEmpty else { continue }
-                                    if phase == .listening {
-                                        if lastFrame == nil { status = "已收到音訊，請說話" }
-                                        lastFrame = ProcessInfo.processInfo.systemUptime
-                                        if !heardSignal {
-                                            heardSignal = frame.withUnsafeBytes { bytes in
-                                                bytes.bindMemory(to: Int16.self).contains { $0.magnitude > 16 }
-                                            }
-                                            if heardSignal { status = "已收到聲音，等候字幕" }
-                                        }
-                                        let rms: Float = frame.withUnsafeBytes { raw in
-                                            let samples = raw.bindMemory(to: Int16.self)
-                                            guard !samples.isEmpty else { return 0 }
-                                            var sum: Float = 0
-                                            for s in samples { let f = Float(s) / 32768.0; sum += f * f }
-                                            return sqrt(sum / Float(samples.count))
-                                        }
-                                        level = min(1, CGFloat(rms) * 4.5)
-                                    }
-                                    try await ws.send(.data(frame))
-                                }
-                                guard socket === ws else { return }
-                                if stoppedAt == nil { stoppedAt = Date() }
-                                phase = .finishing; status = "整理字幕"; timeout(ws)
-                                try await command("finish-task", payload: ["input":[:]], on: ws)
-                            } catch { fail(error, on: ws) }
+                        let frames = try earlyFrames ?? beginCapture(source)
+                        if phase == .connecting {
+                            phase = .listening; status = "已連線，等候音訊"
+                            monitorInput(ws)
+                        } else {
+                            timeout(ws)
                         }
+                        sendAudio(frames, on: ws)
                     case "result-generated":
                         if let payload = json?["payload"] as? [String: Any],
                            let output = payload["output"] as? [String: Any],
@@ -134,6 +143,55 @@ struct VoiceError: LocalizedError {
                 }
             } catch { fail(error, on: ws) }
         }
+    }
+
+    private func beginCapture(_ source: () throws -> (AsyncThrowingStream<Data, Error>, () -> Void)) throws -> AsyncThrowingStream<Data, Error> {
+        listeningSince = Date()
+        let (frames, stop) = try source()
+        stopSource = stop
+        return frames
+    }
+
+    private func sendAudio(_ frames: AsyncThrowingStream<Data, Error>, on ws: URLSessionWebSocketTask) {
+        sender = Task {
+            do {
+                var sentAudio = false
+                for try await frame in frames {
+                    guard socket === ws else { return }
+                    guard !frame.isEmpty else { continue }
+                    if phase == .listening { updateInputStatus(frame) }
+                    try await ws.send(.data(frame))
+                    sentAudio = true
+                }
+                guard socket === ws else { return }
+                guard sentAudio else { throw VoiceError("未收到音訊，請重試") }
+                if stoppedAt == nil { stoppedAt = Date() }
+                phase = .finishing; status = "整理字幕"; timeout(ws)
+                try await command("finish-task", payload: ["input":[:]], on: ws)
+            } catch { fail(error, on: ws) }
+        }
+    }
+
+    private func updateInputStatus(_ frame: Data) {
+        if lastFrame == nil { status = "已收到音訊，請說話" }
+        lastFrame = ProcessInfo.processInfo.systemUptime
+        if !heardSignal {
+            heardSignal = frame.withUnsafeBytes { bytes in
+                bytes.bindMemory(to: Int16.self).contains { $0.magnitude > 16 }
+            }
+            if heardSignal { status = "已收到聲音，等候字幕" }
+        }
+        let rms: Float = frame.withUnsafeBytes { raw in
+            let samples = raw.bindMemory(to: Int16.self)
+            guard !samples.isEmpty else { return 0 }
+            var sum: Float = 0
+            for sample in samples {
+                let value = Float(sample) / 32768.0
+                sum += value * value
+            }
+            return sqrt(sum / Float(samples.count))
+        }
+        level = min(1, CGFloat(rms) * 4.5)
     }
 
     private func monitorInput(_ ws: URLSessionWebSocketTask) {
@@ -172,7 +230,7 @@ struct VoiceError: LocalizedError {
         cancel(); status = error.localizedDescription
     }
     func stop() {
-        guard phase == .listening else { return }
+        guard phase == .listening || (phase == .connecting && stopSource != nil) else { return }
         stoppedAt = Date()
         phase = .finishing; status = "整理字幕"
         if let socket { timeout(socket) }
@@ -180,8 +238,10 @@ struct VoiceError: LocalizedError {
         level = 0
     }
     func cancel() {
+        discardPreparedConnection()
         socket?.cancel(with: .goingAway, reason: nil); socket = nil
         monitor?.cancel(); deadline?.cancel(); sender?.cancel(); reader?.cancel()
+        sender = nil
         stopSource?(); stopSource = nil
         phase = .idle; caption = ""; status = ""
         level = 0
