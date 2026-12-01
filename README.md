@@ -2,6 +2,12 @@
 
 為 iPhone 製作的港澳速成鍵盤。提供離線速成選字、常用字排序、港澳用詞聯想，以及選用的粵語雲端聽寫。
 
+## 使用畫面
+
+| 速成鍵盤 | 粵語聽寫 |
+| --- | --- |
+| <img src="docs/screenshots/simplex-keyboard.png" width="250" alt="在備忘錄使用速成鍵盤選字"> | <img src="docs/screenshots/cantonese-dictation.png" width="250" alt="在備忘錄使用粵語聽寫並預覽辨識文字"> |
+
 ## 安裝到 iPhone
 
 需要 Xcode、Python 3，以及搭載 iOS 16 或以上的 iPhone。
