@@ -24,13 +24,25 @@
 3. 選擇 `QuickType` scheme，建置並安裝到 iPhone。
 4. 在 iPhone 前往 **設定 → 一般 → 鍵盤 → 鍵盤 → 新增鍵盤**，加入 QuickType。輸入時長按地球鍵切換。離線速成可在關閉「允許完全取用」時使用。
 
-## 粵語聽寫與私隱
+## 接入千問 ASR
 
-1. 在主 App 的「阿里雲 Model Studio · 北京」填入自己的 Workspace ID 和 API Key，再點「儲存至鑰匙圈」。首次啟動時兩欄均留空，設定儲存在裝置的鑰匙圈。
-2. 在主 App 用內置粵語錄音測試辨識、匯入 16 kHz 單聲道 WAV，或授權主 App 使用咪高峰。
-3. 若要測試鍵盤內的聽寫，請在 iOS 鍵盤設定中開啟「允許完全取用」。iOS 對自訂鍵盤的收音有限制，鍵盤內的錄音屬實驗功能，請在目標裝置驗證。[Apple 自訂鍵盤文件](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/CustomKeyboard.html)
+QuickType 使用阿里雲百煉華北 2（北京）的 `qwen-audio-3.1-asr-flash-streaming` 模型辨識粵語。每位使用者可在百煉自行建立 API Key。[模型文件](https://help.aliyun.com/zh/model-studio/qwen-audio-3-1-asr-flash-streaming)
 
-速成查碼和候選排序在裝置上執行。啟動聽寫或錄音測試時，QuickType 會把所選音訊傳送至阿里雲 Model Studio 北京端點，使用 Qwen 串流語音辨識。[阿里雲串流辨識文件](https://www.alibabacloud.com/help/en/model-studio/qwen-audio-asr-streaming-server-events)
+### 在百煉建立 API Key
+
+1. 開啟百煉的語音體驗頁，登入自己的阿里雲帳號，確認地域為 **華北 2（北京）**。首次使用時，按控制台提示開通百煉服務。[百煉語音體驗入口](https://bailian.console.aliyun.com/cn-beijing/model/experience/voice)
+2. 進入「業務空間管理」，複製要使用的 **Workspace ID**。可使用預設業務空間。[北京業務空間管理](https://bailian.console.aliyun.com/cn-beijing?tab=globalset) · [Workspace ID 官方教學](https://help.aliyun.com/zh/model-studio/obtain-the-app-id-and-workspace-id)
+3. 開啟「API Key」管理頁，確認仍在北京地域，點「创建 API Key」，選擇上一步的同一個業務空間，確認後複製金鑰。如果你的帳號無法建立金鑰，請由該空間的管理員建立或授權。[API Key 管理](https://bailian.console.aliyun.com/?apiKey=1) · [建立 API Key 官方教學](https://help.aliyun.com/zh/model-studio/get-api-key)
+
+### 在 QuickType 設定及測試
+
+1. 在 iPhone 開啟 QuickType，找到「阿里雲 Model Studio · 北京」，填入自己的 **Workspace ID** 和 **API Key**，再點「儲存至鑰匙圈」。兩欄預設留空。請把金鑰保存在自己的裝置，勿貼到 GitHub 或截圖中。
+2. 在「粵語辨識測試」點內置錄音按鈕 **測試「唔該，我想去氹仔碼頭」**，確認試打欄出現辨識文字。也可以匯入 16 kHz 單聲道 WAV，或授權主 App 使用咪高峰。
+3. 主 App 測試成功後，到 iOS 的 QuickType 鍵盤設定開啟「允許完全取用」，再到備忘錄切換至 QuickType，點語音按鈕開始。說完後點「說完了 · 上字」。鍵盤內的收音受 iOS 限制，屬實驗功能。[Apple 自訂鍵盤文件](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/CustomKeyboard.html)
+
+如果連線或驗證失敗，先確認 Workspace ID 與 API Key 同屬北京的同一個業務空間，並確認金鑰或子空間已獲該模型的呼叫權限。[北京接入資訊](https://help.aliyun.com/zh/model-studio/beijing-access-information)
+
+速成查碼和候選排序在裝置上執行。啟動聽寫或錄音測試時，QuickType 會把所選音訊傳送到百煉北京端點進行串流辨識。[阿里雲串流辨識文件](https://www.alibabacloud.com/help/en/model-studio/qwen-audio-asr-streaming-server-events)
 
 ## 執行核心測試
 
